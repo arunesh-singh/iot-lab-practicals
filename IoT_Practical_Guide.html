@@ -109,7 +109,7 @@ PROCESS_THREAD(hello_iot, ev, data)
 <div class="q"><h3>Q2. How to access node id in Contiki <span class="tag hi">HIGH</span></h3>
 <pre>#include "contiki.h"
 #include "sys/node-id.h"
-#include "net/rime.h"
+#include "net/rime/rime.h"
 #include &lt;stdio.h&gt;
 
 PROCESS(node_id_process, "Node id");
@@ -119,15 +119,15 @@ PROCESS_THREAD(node_id_process, ev, data)
 {
   PROCESS_BEGIN();
   printf("My node id is %u\n", node_id);
-  printf("Rime address %d.%d\n",
-         rimeaddr_node_addr.u8[0], rimeaddr_node_addr.u8[1]);
+  printf("Link address %d.%d\n",
+         linkaddr_node_addr.u8[0], linkaddr_node_addr.u8[1]);
   PROCESS_END();
 }</pre>
 <div class="out">The node id is a global variable <code>node_id</code> (in <code>sys/node-id.h</code>). In Cooja it equals the mote ID. You can also see it with right-click &rarr; <b>Mote information</b>. Real hardware: <code>make burn-nodeid.upload nodeid=5</code>. With IPv6, the node id is the last byte of the IP address.</div></div>
 
 <div class="q"><h3>Q4 (a). Simulate message unicasting between 7 IoT devices <span class="tag hi">HIGH</span></h3>
 <pre>#include "contiki.h"
-#include "net/rime.h"
+#include "net/rime/rime.h"
 #include "dev/button-sensor.h"
 #include "dev/leds.h"
 #include &lt;stdio.h&gt;
@@ -135,7 +135,7 @@ PROCESS_THREAD(node_id_process, ev, data)
 PROCESS(example_unicast_process, "Example unicast");
 AUTOSTART_PROCESSES(&amp;example_unicast_process);
 
-static void recv_uc(struct unicast_conn *c, const rimeaddr_t *from)
+static void recv_uc(struct unicast_conn *c, const linkaddr_t *from)
 {
   printf("unicast message received from %d.%d: '%s'\n",
          from-&gt;u8[0], from-&gt;u8[1], (char *)packetbuf_dataptr());
@@ -150,13 +150,13 @@ PROCESS_THREAD(example_unicast_process, ev, data)
   unicast_open(&amp;uc, 146, &amp;unicast_callbacks);   /* 146 = channel no. */
   while(1) {
     static struct etimer et;
-    rimeaddr_t addr;
+    linkaddr_t addr;
     etimer_set(&amp;et, CLOCK_SECOND);
     PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&amp;et));
     packetbuf_copyfrom("Hello", 6);
     addr.u8[0] = 1;                  /* destination = node 1.0 */
     addr.u8[1] = 0;
-    if(!rimeaddr_cmp(&amp;addr, &amp;rimeaddr_node_addr)) {
+    if(!linkaddr_cmp(&amp;addr, &amp;linkaddr_node_addr)) {
       unicast_send(&amp;uc, &amp;addr);
     }
   }
@@ -167,7 +167,7 @@ PROCESS_THREAD(example_unicast_process, ev, data)
 
 <div class="q"><h3>Q4 (b) / Q15. Broadcast between 7 (or 3) IoT devices <span class="tag hi">HIGH</span></h3>
 <pre>#include "contiki.h"
-#include "net/rime.h"
+#include "net/rime/rime.h"
 #include "random.h"
 #include "dev/button-sensor.h"
 #include "dev/leds.h"
@@ -176,7 +176,7 @@ PROCESS_THREAD(example_unicast_process, ev, data)
 PROCESS(example_broadcast_process, "Broadcast example");
 AUTOSTART_PROCESSES(&amp;example_broadcast_process);
 
-static void broadcast_recv(struct broadcast_conn *c, const rimeaddr_t *from)
+static void broadcast_recv(struct broadcast_conn *c, const linkaddr_t *from)
 {
   printf("broadcast message received from %d.%d: '%s'\n",
          from-&gt;u8[0], from-&gt;u8[1], (char *)packetbuf_dataptr());
@@ -563,5 +563,5 @@ PROCESS_THREAD(collect_view_shell_process, ev, data)
 <tr><td>IoT simulators &amp; OS</td><td>21-22, 23-24</td></tr>
 <tr><td>Notes: compute stack / IoT stack, ML for IoT, data management/analytics, smart objects, MEMS, healthcare, public safety</td><td>every year (Q6)</td></tr>
 </table>
-<p style="color:#555;font-size:9pt">All code is for Contiki 2.7 (Instant Contiki, as in the lab record screenshots). Function and file names differ in Contiki-NG (for example <code>linkaddr_t</code> instead of <code>rimeaddr_t</code>, <code>uip-sr</code> instead of <code>uip-ds6-route</code>, <code>./gradlew run</code> instead of <code>ant run</code>).</p>
+<p style="color:#555;font-size:9pt">All code is for Contiki 2.7 (Instant Contiki, as in the lab record screenshots). Function and file names differ in Contiki-NG (for example <code>linkaddr_t</code> instead of <code>linkaddr_t</code>, <code>uip-sr</code> instead of <code>uip-ds6-route</code>, <code>./gradlew run</code> instead of <code>ant run</code>).</p>
 </body></html>

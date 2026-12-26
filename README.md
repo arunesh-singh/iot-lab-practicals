@@ -27,4 +27,4 @@ Q5 RPL: same setup + Tools -> Radio messages -> Analyzer -> 6LoWPAN Analyzer (DI
 Q6 CoAP: `~/contiki/examples/er-rest-example` (add client first = ID 1, server second = ID 2).
 Q18 simulation time: Simulation control -> Speed limit / Step; Script editor `TIMEOUT(60000);`.
 
-Code targets Contiki 2.7 (Instant Contiki).
+Unicast/broadcast/node-id use `linkaddr_t` / `linkaddr_node_addr` / `linkaddr_cmp()` with `#include "net/rime/rime.h"` (Contiki 3.0 naming; Contiki 2.7 used `rimeaddr_*`).

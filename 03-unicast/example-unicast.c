@@ -1,6 +1,6 @@
 /* Q4(a): Unicast between 7 IoT devices (all motes send "Hello" to node 1.0) */
 #include "contiki.h"
-#include "net/rime.h"
+#include "net/rime/rime.h"
 #include "dev/button-sensor.h"
 #include "dev/leds.h"
 #include <stdio.h>
@@ -8,7 +8,7 @@
 PROCESS(example_unicast_process, "Example unicast");
 AUTOSTART_PROCESSES(&example_unicast_process);
 
-static void recv_uc(struct unicast_conn *c, const rimeaddr_t *from)
+static void recv_uc(struct unicast_conn *c, const linkaddr_t *from)
 {
   printf("unicast message received from %d.%d: '%s'\n",
          from->u8[0], from->u8[1], (char *)packetbuf_dataptr());
@@ -23,13 +23,13 @@ PROCESS_THREAD(example_unicast_process, ev, data)
   unicast_open(&uc, 146, &unicast_callbacks);   /* 146 = Rime channel */
   while(1) {
     static struct etimer et;
-    rimeaddr_t addr;
+    linkaddr_t addr;
     etimer_set(&et, CLOCK_SECOND);
     PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&et));
     packetbuf_copyfrom("Hello", 6);
     addr.u8[0] = 1;                  /* destination = node 1.0 */
     addr.u8[1] = 0;
-    if(!rimeaddr_cmp(&addr, &rimeaddr_node_addr)) {
+    if(!linkaddr_cmp(&addr, &linkaddr_node_addr)) {
       unicast_send(&uc, &addr);
     }
   }
