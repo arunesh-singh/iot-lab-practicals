@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS-353 IoT Lab Practical Guide</title>
+<style>
+@page { size: A4; margin: 14mm 13mm; }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; line-height: 1.38; color: #111; }
+h1 { font-size: 20pt; text-align: center; margin: 0 0 4px; }
+h2 { font-size: 14pt; border-bottom: 2px solid #234; padding-bottom: 2px; margin-top: 18px; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 14px 0 4px; color: #123c69; page-break-after: avoid; }
+pre { background: #f4f6f8; border: 1px solid #d0d7de; border-radius: 4px; padding: 6px 8px; font-size: 8.6pt; line-height: 1.3; white-space: pre-wrap; page-break-inside: avoid; margin: 4px 0 6px; }
+code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #f0f2f4; padding: 0 2px; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 9.5pt; }
+th, td { border: 1px solid #aab; padding: 3px 6px; vertical-align: top; text-align: left; }
+th { background: #e6ecf2; }
+.sub { text-align: center; color: #444; margin-bottom: 10px; }
+.box { border-left: 4px solid #2a7; background: #effaf3; padding: 5px 9px; margin: 6px 0; }
+.warn { border-left: 4px solid #d80; background: #fff6e8; padding: 5px 9px; margin: 6px 0; }
+.out { border-left: 4px solid #36c; background: #eef3fd; padding: 4px 9px; margin: 4px 0; font-size: 9.5pt; }
+ol, ul { margin: 3px 0 5px; padding-left: 22px; }
+li { margin: 1px 0; }
+.q { page-break-inside: avoid; }
+.pb { page-break-before: always; }
+.tag { display: inline-block; font-size: 8pt; font-weight: bold; padding: 0 5px; border-radius: 3px; color: #fff; }
+.hi { background: #c33; } .md { background: #d80; } .lo { background: #789; }
+</style></head><body>
+
+<h1>CS-353 Internet of Things: Lab Practical Guide</h1>
+<div class="sub">Contiki OS + Cooja Simulator (Instant Contiki / Contiki 2.7, Sky motes)<br>
+Built from: IoT Question Bank (20 Qs), your lab record (5 practicals), PYQs 2021-22, 2023-24, 2025-26 and mid-sems 2024/2025</div>
+
+<h2>0. What the exam will likely look like</h2>
+<p>The Drive folder only has <b>theory</b> papers. The <b>practical</b> questions come from the 20-question <b>IoT Question Bank</b> (photo dated 25 Nov 2024) and the practicals in your lab record. You will most likely be asked to <b>run 1 or 2 of them in Cooja</b>, show the output, and then answer viva questions.</p>
+<table>
+<tr><th>Priority</th><th>Questions (bank no.)</th><th>Why</th></tr>
+<tr><td><span class="tag hi">HIGH</span></td><td>Q3 multiple sky motes (hello), Q4/Q15 unicast &amp; broadcast, Q1/Q16 UDP server-client, Q5 RPL, Q2 node id, Q19 global/local IP</td><td>In both the lab record and the bank; quick to demo</td></tr>
+<tr><td><span class="tag md">MEDIUM</span></td><td>Q6 CoAP, Q10 global repair, Q12 preferred parent, Q13 routes, Q17 security/authentication, Q18 simulation time, Q7 header length, Q8 forwarding counts</td><td>Need small code edits or GUI knowledge</td></tr>
+<tr><td><span class="tag lo">LOWER</span></td><td>Q9 local repair, Q11 neighbor variable, Q14 IP to integer, Q20 radio columns, multithreading, collect-view shell</td><td>Less common, but easy marks if you know the trick</td></tr>
+</table>
+<div class="box"><b>Exam strategy:</b> Learn the <b>common Cooja workflow (Section 1)</b> well. Every practical uses it. Then most questions only need a different <code>.c</code> file or a few extra lines.</div>
+
+<h2>1. Common workflow (used by every practical)</h2>
+<h3>1.1 Start Cooja</h3>
+<pre>cd ~/contiki/tools/cooja
+ant run                      # Instant Contiki login: user / user</pre>
+<h3>1.2 Write your program</h3>
+<pre>mkdir ~/contiki/examples/myapp &amp;&amp; cd ~/contiki/examples/myapp
+gedit hello-iot.c Makefile</pre>
+<p><b>Makefile</b> (same for every custom app, just change the name):</p>
+<pre>CONTIKI_PROJECT = hello-iot
+all: $(CONTIKI_PROJECT)
+CONTIKI = ../..
+include $(CONTIKI)/Makefile.include</pre>
+<p>Optional check from the terminal: <code>make TARGET=sky</code> (this catches compile errors before you go to Cooja).</p>
+<h3>1.3 Create the simulation</h3>
+<ol>
+<li><b>File &rarr; New simulation</b>, enter a name, keep radio medium <b>Unit Disk Graph Medium (UDGM)</b>, then click <b>Create</b>.</li>
+<li><b>Motes &rarr; Add motes &rarr; Create new mote type &rarr; Sky mote</b>.</li>
+<li>Give a description, then <b>Browse</b> to your <code>.c</code> file, then <b>Compile</b> (wait for "Compilation succeeded"), then <b>Create</b>.</li>
+<li>Enter the number of motes (for example 7) and choose positioning <i>Random</i>, then click <b>Add motes</b>.</li>
+<li>For a second program (for example the client), repeat steps 2 to 4 with the other <code>.c</code> file.</li>
+<li>In <b>Simulation control</b>, click <b>Start</b>. Read the logs in the <b>Mote output</b> window.</li>
+</ol>
+<h3>1.4 Useful windows</h3>
+<table>
+<tr><th>Window / action</th><th>Where</th></tr>
+<tr><td>Network view: show IDs, radio range, traffic arrows</td><td>Network window &rarr; <b>View</b> &rarr; Mote IDs / Radio environment (UDGM) / Radio traffic</td></tr>
+<tr><td>Radio range</td><td>Click a mote in the Network window: green = TX range, grey = interference range</td></tr>
+<tr><td>Packet log</td><td><b>Tools &rarr; Radio messages</b> (Analyzer &rarr; <i>6LoWPAN Analyzer with PCAP</i>)</td></tr>
+<tr><td>Timeline (radio on/off, TX/RX)</td><td><b>Tools &rarr; Timeline</b></td></tr>
+<tr><td>Energy</td><td><b>Tools &rarr; PowerTracker</b></td></tr>
+<tr><td>Press a mote's button</td><td>Right-click mote &rarr; <b>Click button on Sky N</b></td></tr>
+<tr><td>Serial console / shell</td><td>Right-click mote &rarr; <b>Mote tools for Sky N &rarr; Serial port</b></td></tr>
+<tr><td>Filter one mote's logs</td><td>Mote output &rarr; Filter box, type <code>ID:3</code></td></tr>
+<tr><td>Save the simulation</td><td><b>File &rarr; Save simulation as</b> (<code>.csc</code>)</td></tr>
+</table>
+
+<div class="pb"></div>
+<h2>2. Rime practicals (no IPv6)</h2>
+
+<div class="q"><h3>Q3. Create multiple sky motes and log their messages to the console <span class="tag hi">HIGH</span></h3>
+<pre>#include "contiki.h"
+#include &lt;stdio.h&gt;
+
+PROCESS(hello_iot, "Hello IoT");
+AUTOSTART_PROCESSES(&amp;hello_iot);
+
+PROCESS_THREAD(hello_iot, ev, data)
+{
+  PROCESS_BEGIN();
+  printf("Hello, IOT\n");
+  PROCESS_END();
+}</pre>
+<p><b>Steps:</b> Use the workflow from Section 1. Add 7 Sky motes with <code>hello-iot.c</code>, then click Start.</p>
+<div class="out"><b>Output:</b> each mote prints <code>Starting 'Hello IoT'</code> and <code>Hello, IOT</code> in Mote output (column ID:1 to ID:7). In the Network window, the text "Hello, IOT" appears above each mote.</div>
+<p><b>Periodic version</b> (if they ask for repeated logging):</p>
+<pre>PROCESS_THREAD(hello_iot, ev, data)
+{
+  static struct etimer et;
+  PROCESS_BEGIN();
+  etimer_set(&amp;et, CLOCK_SECOND * 2);
+  while(1) {
+    PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&amp;et));
+    printf("Hello from node %u\n", node_id);   /* needs #include "sys/node-id.h" */
+    etimer_reset(&amp;et);
+  }
+  PROCESS_END();
+}</pre></div>
+
+<div class="q"><h3>Q2. How to access node id in Contiki <span class="tag hi">HIGH</span></h3>
+<pre>#include "contiki.h"
+#include "sys/node-id.h"
+#include "net/rime.h"
+#include &lt;stdio.h&gt;
+
+PROCESS(node_id_process, "Node id");
+AUTOSTART_PROCESSES(&amp;node_id_process);
+
+PROCESS_THREAD(node_id_process, ev, data)
+{
+  PROCESS_BEGIN();
+  printf("My node id is %u\n", node_id);
+  printf("Rime address %d.%d\n",
+         rimeaddr_node_addr.u8[0], rimeaddr_node_addr.u8[1]);
+  PROCESS_END();
+}</pre>
+<div class="out">The node id is a global variable <code>node_id</code> (in <code>sys/node-id.h</code>). In Cooja it equals the mote ID. You can also see it with right-click &rarr; <b>Mote information</b>. Real hardware: <code>make burn-nodeid.upload nodeid=5</code>. With IPv6, the node id is the last byte of the IP address.</div></div>
+
+<div class="q"><h3>Q4 (a). Simulate message unicasting between 7 IoT devices <span class="tag hi">HIGH</span></h3>
+<pre>#include "contiki.h"
+#include "net/rime.h"
+#include "dev/button-sensor.h"
+#include "dev/leds.h"
+#include &lt;stdio.h&gt;
+
+PROCESS(example_unicast_process, "Example unicast");
+AUTOSTART_PROCESSES(&amp;example_unicast_process);
+
+static void recv_uc(struct unicast_conn *c, const rimeaddr_t *from)
+{
+  printf("unicast message received from %d.%d: '%s'\n",
+         from-&gt;u8[0], from-&gt;u8[1], (char *)packetbuf_dataptr());
+}
+static const struct unicast_callbacks unicast_callbacks = {recv_uc};
+static struct unicast_conn uc;
+
+PROCESS_THREAD(example_unicast_process, ev, data)
+{
+  PROCESS_EXITHANDLER(unicast_close(&amp;uc);)
+  PROCESS_BEGIN();
+  unicast_open(&amp;uc, 146, &amp;unicast_callbacks);   /* 146 = channel no. */
+  while(1) {
+    static struct etimer et;
+    rimeaddr_t addr;
+    etimer_set(&amp;et, CLOCK_SECOND);
+    PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&amp;et));
+    packetbuf_copyfrom("Hello", 6);
+    addr.u8[0] = 1;                  /* destination = node 1.0 */
+    addr.u8[1] = 0;
+    if(!rimeaddr_cmp(&amp;addr, &amp;rimeaddr_node_addr)) {
+      unicast_send(&amp;uc, &amp;addr);
+    }
+  }
+  PROCESS_END();
+}</pre>
+<p><b>Steps:</b> Add 7 Sky motes with this file and click Start. Keep all motes inside the green range of mote 1 (unicast is single-hop).</p>
+<div class="out"><b>Output:</b> only mote 1 prints <code>unicast message received from 2.0</code>, <code>3.0</code> ... <code>7.0</code>. In Radio messages, the "To" column is 1. Ready-made example: <code>examples/rime/example-unicast.c</code>.</div></div>
+
+<div class="q"><h3>Q4 (b) / Q15. Broadcast between 7 (or 3) IoT devices <span class="tag hi">HIGH</span></h3>
+<pre>#include "contiki.h"
+#include "net/rime.h"
+#include "random.h"
+#include "dev/button-sensor.h"
+#include "dev/leds.h"
+#include &lt;stdio.h&gt;
+
+PROCESS(example_broadcast_process, "Broadcast example");
+AUTOSTART_PROCESSES(&amp;example_broadcast_process);
+
+static void broadcast_recv(struct broadcast_conn *c, const rimeaddr_t *from)
+{
+  printf("broadcast message received from %d.%d: '%s'\n",
+         from-&gt;u8[0], from-&gt;u8[1], (char *)packetbuf_dataptr());
+}
+static const struct broadcast_callbacks broadcast_call = {broadcast_recv};
+static struct broadcast_conn broadcast;
+
+PROCESS_THREAD(example_broadcast_process, ev, data)
+{
+  static struct etimer et;
+  PROCESS_EXITHANDLER(broadcast_close(&amp;broadcast);)
+  PROCESS_BEGIN();
+  broadcast_open(&amp;broadcast, 129, &amp;broadcast_call);
+  while(1) {
+    /* random 4-8 s delay so motes don't collide */
+    etimer_set(&amp;et, CLOCK_SECOND * 4 + random_rand() % (CLOCK_SECOND * 4));
+    PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&amp;et));
+    packetbuf_copyfrom("Hello", 6);
+    broadcast_send(&amp;broadcast);
+    printf("broadcast message sent\n");
+  }
+  PROCESS_END();
+}</pre>
+<p><b>Steps:</b> For Q15, add <b>3</b> Sky motes. For Q4, add <b>7</b>. Click Start.</p>
+<div class="out"><b>Output:</b> every mote prints <code>broadcast message sent</code>, and every neighbour in range prints <code>broadcast message received from X.0: 'Hello'</code>. In Radio messages, "To" shows several destinations. Ready-made example: <code>examples/rime/example-broadcast.c</code>.</div>
+<table><tr><th>Unicast</th><th>Broadcast</th></tr>
+<tr><td>One specific receiver (address needed), ACKed by the MAC layer</td><td>All neighbours in radio range, no address, no ACK</td></tr>
+<tr><td><code>unicast_open / unicast_send(&amp;uc, &amp;addr)</code></td><td><code>broadcast_open / broadcast_send(&amp;bc)</code></td></tr></table></div>
+
+<div class="pb"></div>
+<h2>3. IPv6 / UDP / RPL practicals</h2>
+<p>Example folder: <code>~/contiki/examples/ipv6/rpl-udp/</code> (<code>udp-server.c</code> = RPL root/DODAG root, <code>udp-client.c</code> = sender). Server UDP port <b>5678</b>, client port <b>8765</b>. Global prefix <b>aaaa::/64</b>.</p>
+
+<div class="q"><h3>Q1 / Q16. UDP server and client(s) <span class="tag hi">HIGH</span></h3>
+<ol>
+<li>Open Cooja and create a new simulation.</li>
+<li>Add mote type Sky &rarr; <code>rpl-udp/udp-server.c</code> &rarr; Compile &rarr; Create &rarr; <b>1</b> mote (this becomes ID 1 and the root).</li>
+<li>Add mote type Sky &rarr; <code>rpl-udp/udp-client.c</code> &rarr; Compile &rarr; Create &rarr; <b>2</b> motes for Q16 (1 for Q1/Q17, more if asked).</li>
+<li>Place the clients inside the server's range, or chain them for multi-hop. Then click Start.</li>
+</ol>
+<p>Key code (already in the files):</p>
+<pre>/* udp-client.c: send every SEND_INTERVAL */
+client_conn = udp_new(NULL, UIP_HTONS(UDP_SERVER_PORT), NULL);
+udp_bind(client_conn, UIP_HTONS(UDP_CLIENT_PORT));
+...
+sprintf(buf, "Hello %d from the client", ++seq_id);
+uip_udp_packet_sendto(client_conn, buf, strlen(buf),
+                      &amp;server_ipaddr, UIP_HTONS(UDP_SERVER_PORT));
+
+/* udp-server.c: receive */
+static void tcpip_handler(void)
+{
+  char *appdata;
+  if(uip_newdata()) {
+    appdata = (char *)uip_appdata;
+    appdata[uip_datalen()] = 0;
+    PRINTF("DATA recv '%s' from ", appdata);
+    PRINTF("%d\n", UIP_IP_BUF-&gt;srcipaddr.u8[sizeof(UIP_IP_BUF-&gt;srcipaddr.u8) - 1]);
+  }
+}</pre>
+<div class="out"><b>Output:</b> the client prints <code>DATA send to 1 'Hello 1'</code>. The server prints <code>DATA recv 'Hello 1 from the client' from 2</code> and <code>... from 3</code>. The server also prints <code>Created a new RPL dag</code>.</div></div>
+
+<div class="q"><h3>Q5. Simulate the RPL routing protocol <span class="tag hi">HIGH</span></h3>
+<ol>
+<li>Use the same setup as Q1: 1 <code>udp-server</code> (root) and 5 to 10 <code>udp-client</code> motes, spread so that some clients are <b>out of the root's range</b>. This forces multi-hop.</li>
+<li>Open Tools &rarr; <b>Radio messages</b>, then Analyzer &rarr; <b>6LoWPAN Analyzer with PCAP</b>.</li>
+<li>In the Network window, choose View &rarr; <b>Radio traffic</b> to see the arrows. Then click Start.</li>
+<li>Show the RPL control messages (ICMPv6 <b>type 155</b>): <b>DIS</b> (code 0x00, "solicit"), <b>DIO</b> (0x01, root advertises the DODAG), <b>DAO</b> (0x02, child to root, builds downward routes), <b>DAO-ACK</b> (0x03).</li>
+<li>Far clients' data reaches the root through intermediate clients. This shows multi-hop routing.</li>
+</ol>
+<p>Alternative: <code>examples/ipv6/rpl-collect</code> (udp-sink + udp-sender) also shows a collection tree.</p>
+<div class="out"><b>Explain:</b> RPL builds a <b>DODAG</b> rooted at the server. <b>Rank</b> increases with distance from the root. The objective function picks the parent (MRHOF uses ETX by default; OF0 uses hop count). DIO timing follows the <b>Trickle timer</b>.</div></div>
+
+<div class="q"><h3>Q19. Get the global and local IP address of a node <span class="tag hi">HIGH</span></h3>
+<pre>#include "net/uip-ds6.h"
+#include "net/uip-debug.h"     /* PRINT6ADDR, with #define DEBUG DEBUG_PRINT */
+
+static void print_local_addresses(void)
+{
+  int i; uint8_t state;
+  for(i = 0; i &lt; UIP_DS6_ADDR_NB; i++) {
+    state = uip_ds6_if.addr_list[i].state;
+    if(uip_ds6_if.addr_list[i].isused &amp;&amp;
+       (state == ADDR_TENTATIVE || state == ADDR_PREFERRED)) {
+      if(uip_is_addr_link_local(&amp;uip_ds6_if.addr_list[i].ipaddr))
+        PRINTF("Local  (link-local) IP: ");
+      else
+        PRINTF("Global IP: ");
+      PRINT6ADDR(&amp;uip_ds6_if.addr_list[i].ipaddr);
+      PRINTF("\n");
+    }
+  }
+}
+/* shortcuts: uip_ds6_get_link_local(-1)  and  uip_ds6_get_global(ADDR_PREFERRED) */</pre>
+<div class="out">Call it after <code>PROCESS_BEGIN()</code> (udp-client.c already has it). Mote 2 output: <b>local</b> <code>fe80::212:7402:2:202</code>, <b>global</b> <code>aaaa::212:7402:2:202</code>. The global address = prefix <code>aaaa::</code> + interface ID (from the MAC). It is set by <code>uip_ip6addr(&amp;ipaddr, 0xaaaa,0,0,0,0,0,0,0); uip_ds6_set_addr_iid(&amp;ipaddr, &amp;uip_lladdr); uip_ds6_addr_add(&amp;ipaddr, 0, ADDR_AUTOCONF);</code></div></div>
+
+<div class="q"><h3>Q14. Convert an IP address into an integer <span class="tag lo">LOWER</span></h3>
+<pre>uip_ipaddr_t *ip = &amp;UIP_IP_BUF-&gt;srcipaddr;     /* or any uip_ipaddr_t */
+
+uint8_t  id   = ip-&gt;u8[15];                     /* last byte = node id */
+uint16_t last = (ip-&gt;u8[14] &lt;&lt; 8) | ip-&gt;u8[15];  /* or uip_ntohs(ip-&gt;u16[7]) */
+uint32_t v    = ((uint32_t)ip-&gt;u8[12] &lt;&lt; 24) | ((uint32_t)ip-&gt;u8[13] &lt;&lt; 16) |
+                ((uint32_t)ip-&gt;u8[14] &lt;&lt; 8)  |  ip-&gt;u8[15];
+printf("node id %u, last16 %u, last32 %lu\n", id, last, (unsigned long)v);</pre>
+<div class="out">An IPv6 address is 128 bits (16 bytes in <code>u8[16]</code>, or 8 words in <code>u16[8]</code>). It does not fit in one C integer, so you usually convert the last 1, 2 or 4 bytes. The server's "from 2" output uses exactly this method.</div></div>
+
+<div class="q"><h3>Q12. Select / print the preferred parent in RPL <span class="tag md">MEDIUM</span></h3>
+<pre>#include "net/rpl/rpl.h"
+
+rpl_dag_t *dag = rpl_get_any_dag();
+if(dag != NULL &amp;&amp; dag-&gt;preferred_parent != NULL) {
+  PRINTF("Preferred parent: ");
+  PRINT6ADDR(rpl_get_parent_ipaddr(dag-&gt;preferred_parent));
+  PRINTF("  my rank %u\n", dag-&gt;rank);
+}
+/* simpler: the default route is the preferred parent */
+PRINT6ADDR(uip_ds6_defrt_choose());</pre>
+<p>To <b>change how the parent is selected</b>, set the objective function in <code>project-conf.h</code>:</p>
+<pre>#define RPL_CONF_OF rpl_of0      /* hop count;   default is rpl_mrhof (ETX) */</pre>
+<div class="out">Put the print in the client's periodic timer. Move motes in Cooja to see the parent change. Parent choice happens in <code>best_parent()</code> of <code>rpl-of0.c</code> / <code>rpl-mrhof.c</code> (lowest rank + link cost wins).</div></div>
+
+<div class="q"><h3>Q13. Get route information in RPL <span class="tag md">MEDIUM</span></h3>
+<p>Add this to <b>udp-server.c</b> (the root has the downward routes, learned from DAOs), for example on a periodic etimer:</p>
+<pre>uip_ds6_route_t *r;
+PRINTF("Routes (%d):\n", uip_ds6_route_num_routes());
+for(r = uip_ds6_route_head(); r != NULL; r = uip_ds6_route_next(r)) {
+  PRINT6ADDR(&amp;r-&gt;ipaddr);
+  PRINTF("/%u via ", r-&gt;length);
+  PRINT6ADDR(uip_ds6_route_nexthop(r));
+  PRINTF("\n");
+}</pre>
+<div class="out"><b>Output:</b> one line for each client: <code>aaaa::212:7402:5:505/128 via fe80::212:7402:3:303</code>. A different next-hop means multi-hop. On a client, <code>uip_ds6_defrt_choose()</code> is its upward route. A rpl-border-router shows the same table on its web page.</div></div>
+
+<div class="q"><h3>Q10. Launch global repair in RPL <span class="tag md">MEDIUM</span></h3>
+<ol>
+<li>Run the Q1/Q5 setup (udp-server + several clients) and let the DODAG form (about 30 s).</li>
+<li>Right-click the <b>server mote (ID 1)</b> &rarr; <b>Click button on Sky 1</b>.</li>
+<li>The server prints <code>Initiaing global repair</code> (this typo is in the original source).</li>
+</ol>
+<pre>/* already present in udp-server.c */
+if(ev == sensors_event &amp;&amp; data == &amp;button_sensor) {
+  PRINTF("Initiaing global repair\n");
+  rpl_repair_root(RPL_DEFAULT_INSTANCE);
+}</pre>
+<div class="out"><b>Explain:</b> global repair = the root increments the <b>DODAG Version Number</b>. New DIOs flood out, and <b>every node rebuilds</b> its rank and parent. Radio messages show a burst of DIOs. Local repair (Q9) fixes only one node's part of the tree.</div></div>
+
+<div class="q"><h3>Q9. Local repair in RPL <span class="tag lo">LOWER</span></h3>
+<p><b>What it is:</b> when a node loses its preferred parent (link breaks / parent dies) and has no other parent, it <b>detaches</b> (rank becomes INFINITE_RANK, sends a "poison" DIO), sends <b>DIS</b>, and rejoins using a new parent <b>without changing the DODAG version</b>. In Contiki this is <code>rpl_local_repair()</code> in <code>core/net/rpl/rpl-dag.c</code>.</p>
+<ol>
+<li>Run udp-server + about 6 clients in a <b>chain</b> so that some nodes depend on a middle node.</li>
+<li>Optional: in <code>core/net/rpl/rpl-dag.c</code>, set <code>#define DEBUG DEBUG_PRINT</code> to see the RPL log lines.</li>
+<li>After the DODAG forms, <b>drag the middle (parent) mote out of range</b>, or right-click it &rarr; <b>Remove mote</b>.</li>
+<li>Its children print <code>RPL: Starting a local instance repair</code> / choose a new parent. Radio messages show extra DIS/DIO.</li>
+</ol>
+<div class="out"><b>Viva point ("local repair attack"):</b> if a misbehaving node triggers local repair repeatedly, its neighbours keep recomputing routes. This causes extra control traffic, higher energy use (check with PowerTracker), and lower packet delivery. Defences: rate-limiting repairs, monitoring nodes for unusual DIS/DIO rates, RPL secure mode.</div></div>
+
+<div class="q"><h3>Q11. Add a variable to the neighbor (parent) entry in RPL <span class="tag lo">LOWER</span></h3>
+<p>Each RPL neighbor/parent is a <code>struct rpl_parent</code> in <code>core/net/rpl/rpl.h</code>. Add a field, initialise it when the parent is added, and update it when a DIO arrives:</p>
+<pre>/* rpl.h */
+struct rpl_parent {
+  ...existing fields...
+  uint16_t dio_count;            /* NEW */
+};
+
+/* rpl-dag.c : rpl_add_parent() after the parent is allocated */
+p-&gt;dio_count = 0;
+
+/* rpl-dag.c : rpl_process_dio(), after p = rpl_find_parent(dag, from) */
+if(p != NULL) {
+  p-&gt;dio_count++;
+  PRINTF("Neighbor ");  PRINT6ADDR(from);
+  PRINTF(" dio_count=%u\n", p-&gt;dio_count);
+}</pre>
+<div class="warn">Field and function names are from Contiki 2.7. Open <code>rpl.h</code> during the exam and check them. Recompile in Cooja with <b>Reload</b> (or re-create the mote type).</div></div>
+
+<div class="q"><h3>Q7. Find the header length of RPL <span class="tag md">MEDIUM</span></h3>
+<ol>
+<li>Run the RPL simulation (Q5). Open Tools &rarr; Radio messages &rarr; Analyzer &rarr; <b>6LoWPAN Analyzer with PCAP</b>.</li>
+<li>Click a packet whose summary shows <code>ICMPv6 ... RPL DIO</code> (or DIS/DAO). The lower pane lists every header: <b>IEEE 802.15.4</b> &rarr; <b>6LoWPAN IPHC</b> &rarr; <b>IPv6</b> &rarr; <b>ICMPv6 / RPL</b>, with their bytes.</li>
+<li>Header length = sum of the header bytes (total frame length &minus; payload). Optional: open the saved <code>.pcap</code> in Wireshark for exact byte counts.</li>
+</ol>
+<table><tr><th>Part</th><th>Size</th></tr>
+<tr><td>ICMPv6 header (type 155, code, checksum)</td><td>4 bytes</td></tr>
+<tr><td>DIS base</td><td>2 bytes (flags + reserved)</td></tr>
+<tr><td>DIO base</td><td>24 bytes (InstanceID 1, Version 1, Rank 2, G/MOP/Prf 1, DTSN 1, Flags 1, Reserved 1, DODAGID 16)</td></tr>
+<tr><td>DAO base</td><td>4 bytes (+16 if the DODAGID "D" flag is set)</td></tr>
+<tr><td>IPv6 header (uncompressed)</td><td>40 bytes (compressed by 6LoWPAN IPHC to a few bytes)</td></tr></table>
+<p>Code method: in <code>core/net/rpl/rpl-icmp6.c</code>, <code>dio_output()</code> builds the message in <code>buffer[pos]</code>. Add the line below just before <code>uip_icmp6_send(..., RPL_CODE_DIO, pos)</code>:</p>
+<pre>printf("RPL DIO message length = %d bytes\n", pos);</pre></div>
+
+<div class="q"><h3>Q8. Count forwarded and received packets in RPL <span class="tag md">MEDIUM</span></h3>
+<p>1) Enable uIP statistics in <code>project-conf.h</code> of rpl-udp:</p>
+<pre>#define UIP_CONF_STATISTICS 1</pre>
+<p>(If the project has no project-conf.h, create one and add <code>CFLAGS += -DPROJECT_CONF_H=\"project-conf.h\"</code> to its Makefile.)</p>
+<p>2) Print the counters periodically (for example in udp-client.c inside the timer event):</p>
+<pre>printf("IP recv=%u sent=%u forwarded=%u drop=%u\n",
+       uip_stat.ip.recv, uip_stat.ip.sent,
+       uip_stat.ip.forwarded, uip_stat.ip.drop);</pre>
+<div class="out">Leaf nodes show <code>forwarded=0</code>. Middle (relay) nodes show a growing <code>forwarded</code> count. The server's <code>recv</code> count is about the total of the clients' sends. You can also count the server's <code>DATA recv</code> lines using the Mote output filter.</div></div>
+
+<div class="q"><h3>Q17. IoT security / authentication on RPL-UDP (1 server, 1 client) <span class="tag md">MEDIUM</span></h3>
+<p>Simple <b>pre-shared key</b> authentication at the application layer. The client adds a key to each message, and the server accepts only messages with the correct key.</p>
+<pre>/* both files */
+#define AUTH_KEY "IOT@BHU"
+
+/* udp-client.c, in send_packet() */
+sprintf(buf, "%s|Hello %d from the client", AUTH_KEY, ++seq_id);
+uip_udp_packet_sendto(client_conn, buf, strlen(buf),
+                      &amp;server_ipaddr, UIP_HTONS(UDP_SERVER_PORT));
+
+/* udp-server.c, in tcpip_handler() */
+appdata = (char *)uip_appdata;
+appdata[uip_datalen()] = 0;
+if(strncmp(appdata, AUTH_KEY "|", strlen(AUTH_KEY) + 1) == 0) {
+  PRINTF("AUTH OK  : '%s' from %d\n", appdata + strlen(AUTH_KEY) + 1,
+         UIP_IP_BUF-&gt;srcipaddr.u8[15]);
+} else {
+  PRINTF("AUTH FAIL: rejected packet from %d\n", UIP_IP_BUF-&gt;srcipaddr.u8[15]);
+}</pre>
+<p>(<code>#include &lt;string.h&gt;</code>.) <b>Demo:</b> add 1 server + 1 client and show <code>AUTH OK</code>. Then optionally add a second client type compiled with a wrong key, and the server shows <code>AUTH FAIL</code>.</p>
+<div class="out"><b>Explain:</b> this gives authentication, but the key is sent in plain text, so a real system adds encryption/MAC. Contiki 3.x / Contiki-NG has <b>link-layer security</b> (IEEE 802.15.4 security, AES-CCM*: <code>LLSEC802154_CONF_ENABLED 1</code>). RPL also defines a secure mode. CIA triad: confidentiality, integrity, availability.</div></div>
+
+<div class="q"><h3>Q6. Simulate the CoAP protocol <span class="tag md">MEDIUM</span></h3>
+<p>Folder: <code>~/contiki/examples/er-rest-example/</code> (Erbium REST engine, CoAP over UDP port <b>5683</b>).</p>
+<ol>
+<li>Easiest: <b>File &rarr; Open simulation</b> &rarr; <code>er-rest-example/server-client.csc</code> (if present), then click Start.</li>
+<li>Manual: add Sky mote type <code>er-example-client.c</code> (1 mote, ID 1), <b>then</b> <code>er-example-server.c</code> (1 mote, ID 2). The client's code targets the server at <b>mote ID 2</b> (<code>SERVER_NODE</code> = fe80::212:7402:2:202).</li>
+<li>Click Start. Every 10 s the client sends a <b>POST</b> to <code>/actuators/toggle</code>, and the server's LEDs toggle (watch the mote in the Network window, View &rarr; LEDs).</li>
+</ol>
+<div class="out"><b>Output:</b> the client prints <code>--Toggle timer--</code> and the response. The server shows LED changes. With a border router + <code>tunslip6</code>, you can also browse <code>coap://[aaaa::212:7402:2:202]:5683/.well-known/core</code> with the Copper (Cu) plugin.</div>
+<div class="warn">If the Sky build is too big (ROM/RAM overflow), disable some resources in <code>er-example-server.c</code> or use a <b>Z1</b> mote.</div>
+<p><b>CoAP facts:</b> RFC 7252. Methods GET/POST/PUT/DELETE. Message types CON/NON/ACK/RST. Runs over UDP. Has an <i>Observe</i> option. Resources are discovered through <code>/.well-known/core</code>.</p></div>
+
+<div class="pb"></div>
+<h2>4. Cooja tool questions</h2>
+
+<div class="q"><h3>Q18. Change the simulation time <span class="tag md">MEDIUM</span></h3>
+<ul>
+<li><b>Speed:</b> Simulation control &rarr; <b>Speed limit</b> &rarr; 1%, 10%, 100% (real time), 200%, 1000% or No limit.</li>
+<li><b>Step:</b> the <b>Step</b> button advances by 1 ms. Pause / Start / Reload are next to it.</li>
+<li><b>Run for a fixed time:</b> Tools &rarr; <b>Simulation script editor</b>: <code>TIMEOUT(60000, log.testOK());</code> (ms). Click Activate, then Run. The simulation stops at 60 s.</li>
+<li><b>Mote start time:</b> New simulation dialog &rarr; <b>Mote startup delay (ms)</b>; Random seed is set there too.</li>
+<li><b>In code:</b> change timer intervals, for example <code>etimer_set(&amp;et, CLOCK_SECOND * 10)</code> or <code>SEND_INTERVAL</code> in udp-client.c.</li>
+</ul>
+<div class="out">The current simulated time is shown as "Time:" in Simulation control and in the Mote output Time column.</div></div>
+
+<div class="q"><h3>Q20. Add extra columns to the Radio messages window <span class="tag lo">LOWER</span></h3>
+<p><b>Built-in options</b> (try these first): Radio messages &rarr; <b>Analyzer</b> (6LoWPAN / IEEE 802.15.4 / PCAP shows decoded headers), <b>View</b> menu (show duplicates, hide packets with no destination), and click "Time" to switch the time format.</p>
+<p><b>Real new column</b> = edit the Cooja plugin <code>RadioLogger.java</code><br>
+(Contiki 2.7: <code>tools/cooja/java/se/sics/cooja/plugins/RadioLogger.java</code>; Contiki-NG: <code>.../org/contikios/cooja/plugins/</code>). Example: a "Length" column:</p>
+<pre>private final static int COLUMN_NO = 0;
+private final static int COLUMN_TIME = 1;
+private final static int COLUMN_FROM = 2;
+private final static int COLUMN_TO = 3;
+private final static int COLUMN_LEN = 4;          // NEW
+private final static int COLUMN_DATA = 5;         // was 4
+
+private final static String[] COLUMN_NAMES = {
+  "No.        ", "Time ms", "From", "To", "Length", "Data"   // "Length" added
+};
+
+// inside getValueAt(...), before the COLUMN_DATA branch:
+} else if (col == COLUMN_LEN) {
+  return conn.packet == null ? "-" : String.valueOf(conn.packet.getPacketData().length);
+}</pre>
+<p>Rebuild and restart Cooja: <code>cd tools/cooja &amp;&amp; ant run</code> (Contiki-NG: <code>./gradlew run</code>). Other column ideas: channel, RSSI, duration (<code>conn.endTime - conn.startTime</code>).</p></div>
+
+<h2>5. Other practicals from the lab record</h2>
+
+<div class="q"><h3>P4. Multi-threading on a Sky mote <span class="tag lo">LOWER</span></h3>
+<pre>#include "contiki.h"
+#include "sys/mt.h"
+#include &lt;stdio.h&gt;
+
+static char *ptr;
+PROCESS(multi_threading_process, "Multi-threading process");
+AUTOSTART_PROCESSES(&amp;multi_threading_process);
+
+static void thread_func(char *str, int len)
+{
+  ptr = str + len;
+  mt_yield();
+  if(len) { thread_func(str, len - 1); mt_yield(); }
+  ptr = str + len;
+}
+static void thread_main(void *data)
+{
+  while(1) { thread_func((char *)data, 9); }
+  mt_exit();
+}
+
+PROCESS_THREAD(multi_threading_process, ev, data)
+{
+  static struct mt_thread alpha_thread, count_thread;
+  static struct etimer timer;
+  static int toggle;
+  PROCESS_BEGIN();
+  mt_init();
+  mt_start(&amp;alpha_thread, thread_main, "JIHGFEDCBA");
+  mt_start(&amp;count_thread, thread_main, "9876543210");
+  etimer_set(&amp;timer, CLOCK_SECOND / 2);
+  while(1) {
+    PROCESS_WAIT_EVENT();
+    if(ev == PROCESS_EVENT_TIMER) {
+      if(toggle) { mt_exec(&amp;alpha_thread); toggle--; }
+      else       { mt_exec(&amp;count_thread); toggle++; }
+      puts(ptr);
+      etimer_set(&amp;timer, CLOCK_SECOND / 2);
+    }
+  }
+  mt_stop(&amp;alpha_thread); mt_stop(&amp;count_thread); mt_remove();
+  PROCESS_END();
+}</pre>
+<div class="out">Ready-made example: <code>examples/multi-threading/</code>. The output alternates between the two threads' strings, getting shorter and longer (<code>0</code>, <code>A</code>, <code>10</code>, <code>BA</code> ...). <b>Explain:</b> <code>mt</code> threads are <b>preemptible threads with their own stack</b>. Protothreads are <b>stackless</b> and cooperative.</div></div>
+
+<div class="q"><h3>P5. Collect-view shell <span class="tag lo">LOWER</span></h3>
+<pre>#include "contiki.h"
+#include "shell.h"
+#include "serial-shell.h"
+#include "collect-view.h"
+#define WITH_COFFEE 0
+
+PROCESS(collect_view_shell_process, "Contiki Collect View Shell");
+AUTOSTART_PROCESSES(&amp;collect_view_shell_process);
+
+PROCESS_THREAD(collect_view_shell_process, ev, data)
+{
+  PROCESS_BEGIN();
+  serial_shell_init();
+  shell_blink_init();
+#if WITH_COFFEE
+  shell_file_init();
+  shell_coffee_init();
+#endif
+  shell_reboot_init();
+  shell_rime_init();
+  shell_rime_netcmd_init();
+  shell_powertrace_init();
+  shell_text_init();
+  shell_time_init();
+#if CONTIKI_TARGET_SKY
+  shell_sky_init();
+#endif
+  shell_collect_view_init();
+  PROCESS_END();
+}</pre>
+<ol>
+<li>The Makefile needs the shell app: <code>APPS = serial-shell powertrace collect-view</code>.</li>
+<li>Add several Sky motes with this program and click Start.</li>
+<li>Right-click a mote &rarr; Mote tools &rarr; <b>Serial port</b>. Type commands: <code>help</code>, <code>ps</code>, <code>time</code>, <code>blink 3</code>, <code>echo hello</code>, <code>powertrace</code>, <code>collect</code>, <code>netcmd</code>.</li>
+</ol>
+<div class="out"><code>help</code> lists all registered commands. Each <code>shell_*_init()</code> call adds a group of commands. The collect-view commands send sensor/energy data for the Collect View GUI.</div></div>
+
+<div class="pb"></div>
+<h2>6. Viva quick answers</h2>
+<table>
+<tr><th style="width:28%">Question</th><th>Answer</th></tr>
+<tr><td>What is Contiki?</td><td>Open-source OS for resource-constrained IoT devices. Event-driven kernel, protothreads, uIP (IPv4/IPv6) and Rime stacks, 6LoWPAN, RPL, CoAP.</td></tr>
+<tr><td>What is Cooja?</td><td>Java-based network simulator for Contiki. It emulates real motes (Sky through MSPSim) at instruction level and models radio media (UDGM, DGRM).</td></tr>
+<tr><td>Sky mote (Tmote Sky / TelosB)</td><td>TI MSP430F1611 MCU, 10 KB RAM, 48 KB flash, CC2420 2.4 GHz IEEE 802.15.4 radio, light/temperature/humidity sensors, 3 LEDs, user button.</td></tr>
+<tr><td>Protothread</td><td>Stackless, lightweight cooperative thread (about 2 bytes of state). Local variables are lost across a yield, so use <code>static</code>.</td></tr>
+<tr><td>PROCESS_BEGIN / END, AUTOSTART_PROCESSES</td><td>Mark the protothread body. AUTOSTART starts the process at boot.</td></tr>
+<tr><td>etimer / ctimer / rtimer</td><td>etimer posts an event to a process. ctimer calls a callback function. rtimer is a real-time, ISR-precise timer.</td></tr>
+<tr><td>Rime vs uIP</td><td>Rime is a lightweight Contiki-only stack (broadcast/unicast/collect, channels). uIP is a standards-based TCP/IP (IPv6).</td></tr>
+<tr><td>6LoWPAN</td><td>Adaptation layer that carries IPv6 over IEEE 802.15.4 (127-byte frames). Provides header compression (IPHC) and fragmentation.</td></tr>
+<tr><td>RPL</td><td>IPv6 Routing Protocol for Low-power and Lossy Networks (RFC 6550). Builds a DODAG. Uses Rank and Objective Function (OF0 = hop count, MRHOF = ETX). Messages DIS/DIO/DAO/DAO-ACK (ICMPv6 type 155). Trickle timer.</td></tr>
+<tr><td>Local vs global repair</td><td>Local: one node finds a new parent, same DODAG version. Global: the root increments the version number and the whole DODAG is rebuilt.</td></tr>
+<tr><td>Storing vs non-storing mode</td><td>Storing: every node keeps downward routes. Non-storing: only the root keeps them and uses source routing.</td></tr>
+<tr><td>CoAP vs MQTT</td><td>CoAP: REST over UDP (5683), request/response, CON/NON. MQTT: publish/subscribe over TCP (1883) through a broker, QoS 0/1/2.</td></tr>
+<tr><td>UDGM</td><td>Unit Disk Graph Medium: circular TX range plus interference range, with a configurable success ratio.</td></tr>
+<tr><td>Link-local vs global IPv6</td><td><code>fe80::/64</code> is valid only on the link. Global (<code>aaaa::/64</code> in Contiki examples) is routable through RPL and the border router.</td></tr>
+<tr><td>Border router</td><td><code>rpl-border-router</code> + <code>tunslip6</code>: connects the RPL mesh to the host/Internet and is usually the DODAG root.</td></tr>
+<tr><td>IoT OSes / simulators (asked in PYQs)</td><td>OS: Contiki/Contiki-NG, RIOT, TinyOS, FreeRTOS, Zephyr. Simulators: Cooja, Renode, NS-3, OMNeT++, iFogSim, MATLAB Simulink.</td></tr>
+</table>
+
+<h2>7. Theory topics repeating in PYQs (for the written paper)</h2>
+<table><tr><th>Topic</th><th>Years asked</th></tr>
+<tr><td>Scalability in IoT, grand challenges, horizontal vs vertical</td><td>21-22, 23-24, 25-26, mid-sem 25</td></tr>
+<tr><td>Security / privacy issues in IoT apps</td><td>21-22, 23-24, 25-26, mid-sem 25</td></tr>
+<tr><td>IoT architecture (4-tier / 5-layer / smart city design)</td><td>21-22, 23-24, 25-26, mid-sem 25</td></tr>
+<tr><td>Genesis / definition (IEEE) of IoT</td><td>21-22, 23-24, 25-26</td></tr>
+<tr><td>Sensors &amp; actuators</td><td>23-24, 25-26</td></tr>
+<tr><td>Edge computing &amp; edge analytics</td><td>21-22, 23-24, 25-26</td></tr>
+<tr><td>IoT simulators &amp; OS</td><td>21-22, 23-24</td></tr>
+<tr><td>Notes: compute stack / IoT stack, ML for IoT, data management/analytics, smart objects, MEMS, healthcare, public safety</td><td>every year (Q6)</td></tr>
+</table>
+<p style="color:#555;font-size:9pt">All code is for Contiki 2.7 (Instant Contiki, as in the lab record screenshots). Function and file names differ in Contiki-NG (for example <code>linkaddr_t</code> instead of <code>rimeaddr_t</code>, <code>uip-sr</code> instead of <code>uip-ds6-route</code>, <code>./gradlew run</code> instead of <code>ant run</code>).</p>
+</body></html>
