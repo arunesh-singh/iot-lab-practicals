@@ -18,7 +18,7 @@ Browse `.c` -> Compile -> Create -> number of motes -> Add motes -> **Start** ->
 | 03-unicast | Q4 unicast between 7 devices |
 | 04-broadcast | Q4 / Q15 broadcast between 7 (or 3) devices |
 | 05-multithreading | Multi-threading on Sky mote |
-| 06-collect-view-shell | Collect-view shell |
+| 06-shell | Serial shell in Cooja (Contiki-NG shell module) |
 | 07-rpl-udp-snippets | Q7, Q8, Q10-Q14, Q17, Q19 (paste into `examples/ipv6/rpl-udp`) |
 | 08-cooja-radio-logger-column | Q20 extra column in Radio messages |
 
@@ -27,4 +27,5 @@ Q5 RPL: same setup + Tools -> Radio messages -> Analyzer -> 6LoWPAN Analyzer (DI
 Q6 CoAP: `~/contiki/examples/er-rest-example` (add client first = ID 1, server second = ID 2).
 Q18 simulation time: Simulation control -> Speed limit / Step; Script editor `TIMEOUT(60000);`.
 
-Unicast/broadcast/node-id use `linkaddr_t` / `linkaddr_node_addr` / `linkaddr_cmp()` with `#include "net/rime/rime.h"` (Contiki 3.0 naming; Contiki 2.7 used `rimeaddr_*`).
+No Rime: unicast/broadcast use NullNet (`net/nullnet/nullnet.h`, `NETSTACK_NETWORK.output(&addr)` / `output(NULL)`) with `linkaddr_t`; their Makefiles set `MAKE_NET = MAKE_NET_NULLNET`.
+Folders 01-04 and 06 compile for `TARGET=sky` against Contiki-NG.

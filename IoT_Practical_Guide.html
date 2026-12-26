@@ -34,7 +34,7 @@ Built from: IoT Question Bank (20 Qs), your lab record (5 practicals), PYQs 2021
 <tr><th>Priority</th><th>Questions (bank no.)</th><th>Why</th></tr>
 <tr><td><span class="tag hi">HIGH</span></td><td>Q3 multiple sky motes (hello), Q4/Q15 unicast &amp; broadcast, Q1/Q16 UDP server-client, Q5 RPL, Q2 node id, Q19 global/local IP</td><td>In both the lab record and the bank; quick to demo</td></tr>
 <tr><td><span class="tag md">MEDIUM</span></td><td>Q6 CoAP, Q10 global repair, Q12 preferred parent, Q13 routes, Q17 security/authentication, Q18 simulation time, Q7 header length, Q8 forwarding counts</td><td>Need small code edits or GUI knowledge</td></tr>
-<tr><td><span class="tag lo">LOWER</span></td><td>Q9 local repair, Q11 neighbor variable, Q14 IP to integer, Q20 radio columns, multithreading, collect-view shell</td><td>Less common, but easy marks if you know the trick</td></tr>
+<tr><td><span class="tag lo">LOWER</span></td><td>Q9 local repair, Q11 neighbor variable, Q14 IP to integer, Q20 radio columns, multithreading, shell</td><td>Less common, but easy marks if you know the trick</td></tr>
 </table>
 <div class="box"><b>Exam strategy:</b> Learn the <b>common Cooja workflow (Section 1)</b> well. Every practical uses it. Then most questions only need a different <code>.c</code> file or a few extra lines.</div>
 
@@ -75,7 +75,8 @@ include $(CONTIKI)/Makefile.include</pre>
 </table>
 
 <div class="pb"></div>
-<h2>2. Rime practicals (no IPv6)</h2>
+<h2>2. NullNet practicals (no IPv6, no Rime)</h2>
+<p>Unicast and broadcast use <b>NullNet</b> (<code>net/nullnet/nullnet.h</code>) with <code>linkaddr_t</code> addresses. The Makefile for these needs one extra line before the include: <code>MAKE_NET = MAKE_NET_NULLNET</code>. All of them compile for Sky (<code>TARGET=sky</code>) against Contiki-NG.</p>
 
 <div class="q"><h3>Q3. Create multiple sky motes and log their messages to the console <span class="tag hi">HIGH</span></h3>
 <pre>#include "contiki.h"
@@ -109,7 +110,7 @@ PROCESS_THREAD(hello_iot, ev, data)
 <div class="q"><h3>Q2. How to access node id in Contiki <span class="tag hi">HIGH</span></h3>
 <pre>#include "contiki.h"
 #include "sys/node-id.h"
-#include "net/rime/rime.h"
+#include "net/linkaddr.h"
 #include &lt;stdio.h&gt;
 
 PROCESS(node_id_process, "Node id");
@@ -117,94 +118,103 @@ AUTOSTART_PROCESSES(&amp;node_id_process);
 
 PROCESS_THREAD(node_id_process, ev, data)
 {
+  int i;
   PROCESS_BEGIN();
   printf("My node id is %u\n", node_id);
-  printf("Link address %d.%d\n",
-         linkaddr_node_addr.u8[0], linkaddr_node_addr.u8[1]);
+  printf("Link address ");
+  for(i = 0; i &lt; LINKADDR_SIZE; i++) {
+    printf("%02x%s", linkaddr_node_addr.u8[i], i &lt; LINKADDR_SIZE - 1 ? ":" : "\n");
+  }
   PROCESS_END();
 }</pre>
+<div class="warn">Name the file <code>print-node-id.c</code>, <b>not</b> <code>node-id.c</code>. A file called <code>node-id.c</code> clashes with Contiki's own <code>os/sys/node-id.c</code> and the link fails with "undefined reference to node_id".</div>
 <div class="out">The node id is a global variable <code>node_id</code> (in <code>sys/node-id.h</code>). In Cooja it equals the mote ID. You can also see it with right-click &rarr; <b>Mote information</b>. Real hardware: <code>make burn-nodeid.upload nodeid=5</code>. With IPv6, the node id is the last byte of the IP address.</div></div>
 
 <div class="q"><h3>Q4 (a). Simulate message unicasting between 7 IoT devices <span class="tag hi">HIGH</span></h3>
 <pre>#include "contiki.h"
-#include "net/rime/rime.h"
-#include "dev/button-sensor.h"
-#include "dev/leds.h"
+#include "net/netstack.h"
+#include "net/nullnet/nullnet.h"
+#include &lt;string.h&gt;
 #include &lt;stdio.h&gt;
+
+static linkaddr_t dest_addr = {{ 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }};
+static char msg[] = "Hello";
 
 PROCESS(example_unicast_process, "Example unicast");
 AUTOSTART_PROCESSES(&amp;example_unicast_process);
 
-static void recv_uc(struct unicast_conn *c, const linkaddr_t *from)
+static void input_callback(const void *data, uint16_t len,
+                           const linkaddr_t *src, const linkaddr_t *dest)
 {
-  printf("unicast message received from %d.%d: '%s'\n",
-         from-&gt;u8[0], from-&gt;u8[1], (char *)packetbuf_dataptr());
+  printf("unicast message received from %d.%d: '%.*s'\n",
+         src-&gt;u8[0], src-&gt;u8[1], (int)len, (const char *)data);
 }
-static const struct unicast_callbacks unicast_callbacks = {recv_uc};
-static struct unicast_conn uc;
 
 PROCESS_THREAD(example_unicast_process, ev, data)
 {
-  PROCESS_EXITHANDLER(unicast_close(&amp;uc);)
+  static struct etimer et;
   PROCESS_BEGIN();
-  unicast_open(&amp;uc, 146, &amp;unicast_callbacks);   /* 146 = channel no. */
+  nullnet_set_input_callback(input_callback);
+  etimer_set(&amp;et, CLOCK_SECOND);
   while(1) {
-    static struct etimer et;
-    linkaddr_t addr;
-    etimer_set(&amp;et, CLOCK_SECOND);
     PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&amp;et));
-    packetbuf_copyfrom("Hello", 6);
-    addr.u8[0] = 1;                  /* destination = node 1.0 */
-    addr.u8[1] = 0;
-    if(!linkaddr_cmp(&amp;addr, &amp;linkaddr_node_addr)) {
-      unicast_send(&amp;uc, &amp;addr);
+    if(!linkaddr_cmp(&amp;dest_addr, &amp;linkaddr_node_addr)) {
+      nullnet_buf = (uint8_t *)msg;
+      nullnet_len = strlen(msg);
+      NETSTACK_NETWORK.output(&amp;dest_addr);     /* &amp;addr = unicast */
+      printf("unicast message sent to %d.%d\n", dest_addr.u8[0], dest_addr.u8[1]);
     }
+    etimer_reset(&amp;et);
   }
   PROCESS_END();
 }</pre>
+<p><b>Makefile:</b> <code>CONTIKI_PROJECT = example-unicast</code> and <code>MAKE_NET = MAKE_NET_NULLNET</code>.</p>
 <p><b>Steps:</b> Add 7 Sky motes with this file and click Start. Keep all motes inside the green range of mote 1 (unicast is single-hop).</p>
-<div class="out"><b>Output:</b> only mote 1 prints <code>unicast message received from 2.0</code>, <code>3.0</code> ... <code>7.0</code>. In Radio messages, the "To" column is 1. Ready-made example: <code>examples/rime/example-unicast.c</code>.</div></div>
+<div class="out"><b>Output:</b> only mote 1 prints <code>unicast message received from 2.0</code>, <code>3.0</code> ... <code>7.0</code>. In Radio messages, the "To" column is 1. Ready-made example: <code>examples/nullnet/nullnet-unicast.c</code>.</div></div>
 
 <div class="q"><h3>Q4 (b) / Q15. Broadcast between 7 (or 3) IoT devices <span class="tag hi">HIGH</span></h3>
 <pre>#include "contiki.h"
-#include "net/rime/rime.h"
-#include "random.h"
-#include "dev/button-sensor.h"
-#include "dev/leds.h"
+#include "net/netstack.h"
+#include "net/nullnet/nullnet.h"
+#include "lib/random.h"
+#include &lt;string.h&gt;
 #include &lt;stdio.h&gt;
+
+static char msg[] = "Hello";
 
 PROCESS(example_broadcast_process, "Broadcast example");
 AUTOSTART_PROCESSES(&amp;example_broadcast_process);
 
-static void broadcast_recv(struct broadcast_conn *c, const linkaddr_t *from)
+static void input_callback(const void *data, uint16_t len,
+                           const linkaddr_t *src, const linkaddr_t *dest)
 {
-  printf("broadcast message received from %d.%d: '%s'\n",
-         from-&gt;u8[0], from-&gt;u8[1], (char *)packetbuf_dataptr());
+  printf("broadcast message received from %d.%d: '%.*s'\n",
+         src-&gt;u8[0], src-&gt;u8[1], (int)len, (const char *)data);
 }
-static const struct broadcast_callbacks broadcast_call = {broadcast_recv};
-static struct broadcast_conn broadcast;
 
 PROCESS_THREAD(example_broadcast_process, ev, data)
 {
   static struct etimer et;
-  PROCESS_EXITHANDLER(broadcast_close(&amp;broadcast);)
   PROCESS_BEGIN();
-  broadcast_open(&amp;broadcast, 129, &amp;broadcast_call);
+  nullnet_set_input_callback(input_callback);
   while(1) {
     /* random 4-8 s delay so motes don't collide */
     etimer_set(&amp;et, CLOCK_SECOND * 4 + random_rand() % (CLOCK_SECOND * 4));
     PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&amp;et));
-    packetbuf_copyfrom("Hello", 6);
-    broadcast_send(&amp;broadcast);
+    nullnet_buf = (uint8_t *)msg;
+    nullnet_len = strlen(msg);
+    NETSTACK_NETWORK.output(NULL);               /* NULL = broadcast */
     printf("broadcast message sent\n");
   }
   PROCESS_END();
 }</pre>
+<p><b>Makefile:</b> <code>CONTIKI_PROJECT = example-broadcast</code> and <code>MAKE_NET = MAKE_NET_NULLNET</code>.</p>
 <p><b>Steps:</b> For Q15, add <b>3</b> Sky motes. For Q4, add <b>7</b>. Click Start.</p>
-<div class="out"><b>Output:</b> every mote prints <code>broadcast message sent</code>, and every neighbour in range prints <code>broadcast message received from X.0: 'Hello'</code>. In Radio messages, "To" shows several destinations. Ready-made example: <code>examples/rime/example-broadcast.c</code>.</div>
+<div class="out"><b>Output:</b> every mote prints <code>broadcast message sent</code>, and every neighbour in range prints <code>broadcast message received from X.0: 'Hello'</code>. In Radio messages, "To" shows several destinations. Ready-made example: <code>examples/nullnet/nullnet-broadcast.c</code>.</div>
 <table><tr><th>Unicast</th><th>Broadcast</th></tr>
 <tr><td>One specific receiver (address needed), ACKed by the MAC layer</td><td>All neighbours in radio range, no address, no ACK</td></tr>
-<tr><td><code>unicast_open / unicast_send(&amp;uc, &amp;addr)</code></td><td><code>broadcast_open / broadcast_send(&amp;bc)</code></td></tr></table></div>
+<tr><td><code>NETSTACK_NETWORK.output(&amp;dest_addr)</code></td><td><code>NETSTACK_NETWORK.output(NULL)</code></td></tr>
+<tr><td colspan="2">Both: put the data in <code>nullnet_buf</code> / <code>nullnet_len</code> before sending; receive with <code>nullnet_set_input_callback(fn)</code>.</td></tr></table></div>
 
 <div class="pb"></div>
 <h2>3. IPv6 / UDP / RPL practicals</h2>
@@ -492,55 +502,46 @@ PROCESS_THREAD(multi_threading_process, ev, data)
 }</pre>
 <div class="out">Ready-made example: <code>examples/multi-threading/</code>. The output alternates between the two threads' strings, getting shorter and longer (<code>0</code>, <code>A</code>, <code>10</code>, <code>BA</code> ...). <b>Explain:</b> <code>mt</code> threads are <b>preemptible threads with their own stack</b>. Protothreads are <b>stackless</b> and cooperative.</div></div>
 
-<div class="q"><h3>P5. Collect-view shell <span class="tag lo">LOWER</span></h3>
+<div class="q"><h3>P5. Shell in Cooja (no Rime) <span class="tag lo">LOWER</span></h3>
+<p>The old collect-view shell is built on Rime. The Rime-free version uses the Contiki shell module, which starts the serial shell by itself, so the program can stay tiny:</p>
 <pre>#include "contiki.h"
-#include "shell.h"
-#include "serial-shell.h"
-#include "collect-view.h"
-#define WITH_COFFEE 0
+#include "sys/node-id.h"
+#include &lt;stdio.h&gt;
 
-PROCESS(collect_view_shell_process, "Contiki Collect View Shell");
-AUTOSTART_PROCESSES(&amp;collect_view_shell_process);
+PROCESS(shell_demo_process, "Shell demo");
+AUTOSTART_PROCESSES(&amp;shell_demo_process);
 
-PROCESS_THREAD(collect_view_shell_process, ev, data)
+PROCESS_THREAD(shell_demo_process, ev, data)
 {
   PROCESS_BEGIN();
-  serial_shell_init();
-  shell_blink_init();
-#if WITH_COFFEE
-  shell_file_init();
-  shell_coffee_init();
-#endif
-  shell_reboot_init();
-  shell_rime_init();
-  shell_rime_netcmd_init();
-  shell_powertrace_init();
-  shell_text_init();
-  shell_time_init();
-#if CONTIKI_TARGET_SKY
-  shell_sky_init();
-#endif
-  shell_collect_view_init();
+  printf("Node %u: shell ready, type 'help' in the Serial port window\n", node_id);
   PROCESS_END();
 }</pre>
+<p><b>Makefile:</b></p>
+<pre>CONTIKI_PROJECT = shell-demo
+all: $(CONTIKI_PROJECT)
+CONTIKI = ../..
+MAKE_NET = MAKE_NET_NULLNET
+MODULES += os/services/shell
+include $(CONTIKI)/Makefile.include</pre>
 <ol>
-<li>The Makefile needs the shell app: <code>APPS = serial-shell powertrace collect-view</code>.</li>
 <li>Add several Sky motes with this program and click Start.</li>
-<li>Right-click a mote &rarr; Mote tools &rarr; <b>Serial port</b>. Type commands: <code>help</code>, <code>ps</code>, <code>time</code>, <code>blink 3</code>, <code>echo hello</code>, <code>powertrace</code>, <code>collect</code>, <code>netcmd</code>.</li>
+<li>Right-click a mote &rarr; Mote tools &rarr; <b>Serial port</b>. Type commands: <code>help</code>, <code>mac-addr</code>, <code>log</code>, <code>reboot</code>.</li>
 </ol>
-<div class="out"><code>help</code> lists all registered commands. Each <code>shell_*_init()</code> call adds a group of commands. The collect-view commands send sensor/energy data for the Collect View GUI.</div></div>
+<div class="warn">Shell + IPv6 + RPL does <b>not</b> fit in Sky ROM (it overflows by about 3.8 KB), which is why the Makefile uses NullNet. For the IPv6 commands (<code>ip-addr</code>, <code>ip-nbr</code>, <code>routes</code>, <code>ping</code>, <code>rpl-status</code>, <code>rpl-nbr</code>, <code>rpl-global-repair</code>, <code>rpl-local-repair</code>), delete the <code>MAKE_NET</code> line and use a <b>Z1</b> mote.</div>
+<div class="out"><code>help</code> lists all registered commands. Commands come from <code>os/services/shell/shell-commands.c</code>.</div></div>
 
 <div class="pb"></div>
 <h2>6. Viva quick answers</h2>
 <table>
 <tr><th style="width:28%">Question</th><th>Answer</th></tr>
-<tr><td>What is Contiki?</td><td>Open-source OS for resource-constrained IoT devices. Event-driven kernel, protothreads, uIP (IPv4/IPv6) and Rime stacks, 6LoWPAN, RPL, CoAP.</td></tr>
+<tr><td>What is Contiki?</td><td>Open-source OS for resource-constrained IoT devices. Event-driven kernel, protothreads, uIP (IPv6) stack, NullNet, 6LoWPAN, RPL, CoAP.</td></tr>
 <tr><td>What is Cooja?</td><td>Java-based network simulator for Contiki. It emulates real motes (Sky through MSPSim) at instruction level and models radio media (UDGM, DGRM).</td></tr>
 <tr><td>Sky mote (Tmote Sky / TelosB)</td><td>TI MSP430F1611 MCU, 10 KB RAM, 48 KB flash, CC2420 2.4 GHz IEEE 802.15.4 radio, light/temperature/humidity sensors, 3 LEDs, user button.</td></tr>
 <tr><td>Protothread</td><td>Stackless, lightweight cooperative thread (about 2 bytes of state). Local variables are lost across a yield, so use <code>static</code>.</td></tr>
 <tr><td>PROCESS_BEGIN / END, AUTOSTART_PROCESSES</td><td>Mark the protothread body. AUTOSTART starts the process at boot.</td></tr>
 <tr><td>etimer / ctimer / rtimer</td><td>etimer posts an event to a process. ctimer calls a callback function. rtimer is a real-time, ISR-precise timer.</td></tr>
-<tr><td>Rime vs uIP</td><td>Rime is a lightweight Contiki-only stack (broadcast/unicast/collect, channels). uIP is a standards-based TCP/IP (IPv6).</td></tr>
+<tr><td>NullNet vs uIP</td><td>NullNet is an empty network layer: the app sends raw frames with <code>NETSTACK_NETWORK.output(&amp;addr)</code> (unicast) or <code>(NULL)</code> (broadcast) using <code>linkaddr_t</code> link addresses. uIP is the standards-based TCP/IP (IPv6) stack.</td></tr>
 <tr><td>6LoWPAN</td><td>Adaptation layer that carries IPv6 over IEEE 802.15.4 (127-byte frames). Provides header compression (IPHC) and fragmentation.</td></tr>
 <tr><td>RPL</td><td>IPv6 Routing Protocol for Low-power and Lossy Networks (RFC 6550). Builds a DODAG. Uses Rank and Objective Function (OF0 = hop count, MRHOF = ETX). Messages DIS/DIO/DAO/DAO-ACK (ICMPv6 type 155). Trickle timer.</td></tr>
 <tr><td>Local vs global repair</td><td>Local: one node finds a new parent, same DODAG version. Global: the root increments the version number and the whole DODAG is rebuilt.</td></tr>
@@ -563,5 +564,5 @@ PROCESS_THREAD(collect_view_shell_process, ev, data)
 <tr><td>IoT simulators &amp; OS</td><td>21-22, 23-24</td></tr>
 <tr><td>Notes: compute stack / IoT stack, ML for IoT, data management/analytics, smart objects, MEMS, healthcare, public safety</td><td>every year (Q6)</td></tr>
 </table>
-<p style="color:#555;font-size:9pt">All code is for Contiki 2.7 (Instant Contiki, as in the lab record screenshots). Function and file names differ in Contiki-NG (for example <code>linkaddr_t</code> instead of <code>linkaddr_t</code>, <code>uip-sr</code> instead of <code>uip-ds6-route</code>, <code>./gradlew run</code> instead of <code>ant run</code>).</p>
+<p style="color:#555;font-size:9pt">No Rime anywhere: hello, node-id, unicast, broadcast and shell use NullNet / <code>linkaddr_t</code> and were compiled for Sky against Contiki-NG. The RPL/UDP snippets keep Contiki 2.7 names; names differ in Contiki-NG (for example <code>uip-sr</code> instead of <code>uip-ds6-route</code>, <code>./gradlew run</code> instead of <code>ant run</code>).</p>
 </body></html>

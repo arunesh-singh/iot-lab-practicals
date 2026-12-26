@@ -1,37 +1,39 @@
-/* Q4(a): Unicast between 7 IoT devices (all motes send "Hello" to node 1.0) */
+/* Q4(a): Unicast between 7 IoT devices using NullNet (no Rime).
+   Every mote sends "Hello" to node 1 once per second. */
 #include "contiki.h"
-#include "net/rime/rime.h"
-#include "dev/button-sensor.h"
-#include "dev/leds.h"
+#include "net/netstack.h"
+#include "net/nullnet/nullnet.h"
+#include <string.h>
 #include <stdio.h>
+
+static linkaddr_t dest_addr = {{ 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }};
+static char msg[] = "Hello";
 
 PROCESS(example_unicast_process, "Example unicast");
 AUTOSTART_PROCESSES(&example_unicast_process);
 
-static void recv_uc(struct unicast_conn *c, const linkaddr_t *from)
+static void input_callback(const void *data, uint16_t len,
+                           const linkaddr_t *src, const linkaddr_t *dest)
 {
-  printf("unicast message received from %d.%d: '%s'\n",
-         from->u8[0], from->u8[1], (char *)packetbuf_dataptr());
+  printf("unicast message received from %d.%d: '%.*s'\n",
+         src->u8[0], src->u8[1], (int)len, (const char *)data);
 }
-static const struct unicast_callbacks unicast_callbacks = {recv_uc};
-static struct unicast_conn uc;
 
 PROCESS_THREAD(example_unicast_process, ev, data)
 {
-  PROCESS_EXITHANDLER(unicast_close(&uc);)
+  static struct etimer et;
   PROCESS_BEGIN();
-  unicast_open(&uc, 146, &unicast_callbacks);   /* 146 = Rime channel */
+  nullnet_set_input_callback(input_callback);
+  etimer_set(&et, CLOCK_SECOND);
   while(1) {
-    static struct etimer et;
-    linkaddr_t addr;
-    etimer_set(&et, CLOCK_SECOND);
     PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&et));
-    packetbuf_copyfrom("Hello", 6);
-    addr.u8[0] = 1;                  /* destination = node 1.0 */
-    addr.u8[1] = 0;
-    if(!linkaddr_cmp(&addr, &linkaddr_node_addr)) {
-      unicast_send(&uc, &addr);
+    if(!linkaddr_cmp(&dest_addr, &linkaddr_node_addr)) {
+      nullnet_buf = (uint8_t *)msg;
+      nullnet_len = strlen(msg);
+      NETSTACK_NETWORK.output(&dest_addr);     /* &addr = unicast */
+      printf("unicast message sent to %d.%d\n", dest_addr.u8[0], dest_addr.u8[1]);
     }
+    etimer_reset(&et);
   }
   PROCESS_END();
 }
